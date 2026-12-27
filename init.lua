@@ -14,6 +14,88 @@ local delfile = delfile or function(file)
 	writefile(file, '')
 end
 
+local RESET_ON_LOAD = true
+local BACKUP_FORMAT = 'LARP_BACKUP_V1'
+
+local function listTree(dir, out)
+	out = out or {}
+	if not isfolder or not listfiles or not isfolder(dir) then return out end
+	local ok, entries = pcall(listfiles, dir)
+	if not ok or type(entries) ~= 'table' then return out end
+	for _, entry in ipairs(entries) do
+		local full = entry
+		if full:sub(1, #dir) ~= dir then
+			full = dir .. '/' .. tostring(entry):gsub('^/+', '')
+		end
+		if isfolder(full) then
+			listTree(full, out)
+		else
+			out[#out + 1] = full
+		end
+	end
+	return out
+end
+
+local function removeTree(dir)
+	if not isfolder or not isfolder(dir) then return end
+	local ok, entries = pcall(listfiles, dir)
+	if ok and type(entries) == 'table' then
+		for _, entry in ipairs(entries) do
+			local full = entry
+			if full:sub(1, #dir) ~= dir then
+				full = dir .. '/' .. tostring(entry):gsub('^/+', '')
+			end
+			if isfolder(full) then
+				removeTree(full)
+			else
+				pcall(delfile, full)
+			end
+		end
+	end
+	if delfolder then pcall(delfolder, dir) end
+end
+
+local function resetModules()
+	if not RESET_ON_LOAD then return end
+	if shared.LarpDeveloper and shared.LarpOwner then return end
+	if not isfolder or not isfolder('LarpV4') then return end
+	local cachedCommit = 'unknown'
+	if isfile('LarpV4/profiles/commit.txt') then
+		local ok, c = pcall(readfile, 'LarpV4/profiles/commit.txt')
+		if ok and type(c) == 'string' and c:gsub('%s+', '') ~= '' then
+			cachedCommit = c:gsub('%s+', '')
+		end
+	end
+	local files = listTree('LarpV4')
+	if #files == 0 then
+		removeTree('LarpV4')
+		return
+	end
+	table.sort(files)
+	local parts = { BACKUP_FORMAT .. '\n' }
+	for _, full in ipairs(files) do
+		local ok, content = pcall(readfile, full)
+		if ok and type(content) == 'string' then
+			local rel = full:gsub('^LarpV4/+', '')
+			parts[#parts + 1] = rel .. '\n' .. #content .. '\n'
+			parts[#parts + 1] = content
+			parts[#parts + 1] = '\n'
+		end
+	end
+	local backupName = 'LarpV4_backup_' .. cachedCommit .. '.txt'
+	local okWrite = pcall(writefile, backupName, table.concat(parts))
+	if not okWrite then return end
+	getgenv().LarpBackupFile = backupName
+	for _, full in ipairs(files) do
+		pcall(delfile, full)
+	end
+	removeTree('LarpV4')
+	shared.LarpVerifiedCommit = nil
+	getgenv().LarpDownloaded = 0
+end
+
+resetModules()
+
 	local downloader = Instance.new('TextLabel')
 	downloader.Size = UDim2.new(1, 0, 0, 40)
 	downloader.BackgroundTransparency = 1
@@ -28,7 +110,7 @@ downloader.Parent = Instance.new('ScreenGui', gethui and gethui() or cloneref(ga
 local RTOK = ''
 local BRANCH = 'main'
 local ROOT = (RTOK ~= '' and 'https://'..RTOK..'@' or 'https://')..'raw.githubusercontent.com/exuric/VPrivate/'
-local SELFCOMMIT = '5527544f1a7b33d7402b40d7c3bf2833aef565ba'
+local SELFCOMMIT = 'main'
 
 local MANIFEST = {}
 
@@ -185,10 +267,9 @@ local VERIFY_FILES = {
 	'libraries/hash.lua',
 	'libraries/prediction.lua',
 	'games/universal.lua',
+	'games/6872265039.lua',
 	'games/6872274481.lua',
 	'games/8444591321.lua',
-	'games/119265221596002.lua',
-	'games/100702124803290.lua',
 }
 
 local bit32_band, bit32_bxor = bit32.band, bit32.bxor
@@ -462,7 +543,7 @@ if not (shared.LarpDeveloper and ISOWNER) then
 		-- file persists across the bump instead of being redownloaded, while a genuinely
 		-- changed file fails the hash and is refetched. The new commit invalidates every
 		-- watermark, so an update always reaches the hash check -- nothing caches stale.
-		for _, file in {'LarpV4/6872274481.lua', 'LarpV4/8444591321.lua', 'LarpV4/100702124803290.lua', 'LarpV4/universal.lua', 'LarpV4/entity.lua', 'LarpV4/prediction.lua', 'LarpV4/hash.lua', 'LarpV4/larp2.lua', 'LarpV4/larp.lua'} do
+		for _, file in {'LarpV4/6872274481.lua', 'LarpV4/8444591321.lua', 'LarpV4/universal.lua', 'LarpV4/entity.lua', 'LarpV4/prediction.lua', 'LarpV4/hash.lua', 'LarpV4/larp2.lua', 'LarpV4/larp.lua'} do
 			if isfile(file) then
 				pcall(delfile, file)
 			end

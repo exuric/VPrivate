@@ -2299,6 +2299,103 @@ function larp:LoadGUI()
 			table.remove(larp.HeldKeybinds, index)
 		end
 	end))
+	
+	if shared.LarpPresetInstall then
+		local prompted = false
+		larp:Clean(clickgui:GetPropertyChangedSignal('Visible'):Connect(function()
+			if prompted or not clickgui.Visible then return end
+			prompted = true
+			local shadow = Instance.new('TextButton')
+			shadow.Name = 'LarpPrompt'
+			shadow.Size = UDim2.fromScale(1, 1)
+			shadow.BackgroundColor3 = Color3.new()
+			shadow.BackgroundTransparency = 0.4
+			shadow.AutoButtonColor = false
+			shadow.Modal = true
+			shadow.Text = ''
+			shadow.ZIndex = 20
+			shadow.Parent = larp.gui
+			local window = Instance.new('Frame')
+			window.AnchorPoint = Vector2.new(0.5, 0.5)
+			window.Position = UDim2.fromScale(0.5, 0.5)
+			window.Size = UDim2.fromOffset(340, 148)
+			window.BackgroundColor3 = uipallet.Main
+			window.BorderSizePixel = 0
+			window.ZIndex = 21
+			window.Parent = shadow
+			addCorner(window)
+			addBlur(window)
+			local title = Instance.new('TextLabel')
+			title.BackgroundTransparency = 1
+			title.FontFace = uipallet.FontSemiBold
+			title.Position = UDim2.fromOffset(16, 12)
+			title.Size = UDim2.new(1, -32, 0, 18)
+			title.Text = 'Discord'
+			title.TextColor3 = Color3.new(1, 1, 1)
+			title.TextSize = 15
+			title.TextXAlignment = Enum.TextXAlignment.Left
+			title.ZIndex = 22
+			title.Parent = window
+			local divider = Instance.new('Frame')
+			divider.BackgroundColor3 = color.Light(uipallet.Main, 0.02)
+			divider.BorderSizePixel = 0
+			divider.Position = UDim2.fromOffset(16, 38)
+			divider.Size = UDim2.new(1, -32, 0, 1)
+			divider.ZIndex = 22
+			divider.Parent = window
+			local body = Instance.new('TextLabel')
+			body.BackgroundTransparency = 1
+			body.FontFace = uipallet.Font
+			body.Position = UDim2.fromOffset(16, 50)
+			body.Size = UDim2.new(1, -32, 0, 44)
+			body.Text = 'It looks like this is your first time using Larp. Join our discord for updates.'
+			body.TextColor3 = uipallet.Text
+			body.TextSize = 13
+			body.TextWrapped = true
+			body.TextXAlignment = Enum.TextXAlignment.Left
+			body.TextYAlignment = Enum.TextYAlignment.Top
+			body.ZIndex = 22
+			body.Parent = window
+			local function closePrompt()
+				shadow:ClearAllChildren()
+				shadow:Destroy()
+			end
+			local function makeButton(text, x, accent)
+				local button = Instance.new('TextButton')
+				button.AutoButtonColor = false
+				button.BackgroundColor3 = accent and Color3.fromHSV(larp.GUIColor.Hue, larp.GUIColor.Sat, larp.GUIColor.Value) or color.Light(uipallet.Main, 0.06)
+				button.BorderSizePixel = 0
+				button.FontFace = uipallet.Font
+				button.Position = UDim2.new(1, x, 1, -40)
+				button.Size = UDim2.fromOffset(88, 26)
+				button.Text = text
+				button.TextColor3 = Color3.new(1, 1, 1)
+				button.TextSize = 13
+				button.ZIndex = 22
+				button.Parent = window
+				addCorner(button)
+				return button
+			end
+			local cancel = makeButton('No thanks', -112, false)
+			cancel.MouseButton1Click:Connect(function()
+				shared.LarpPresetInstall = nil
+				closePrompt()
+			end)
+			local confirm = makeButton('Discord', -16, true)
+			confirm.MouseButton1Click:Connect(function()
+				local install = shared.LarpPresetInstall
+				shared.LarpPresetInstall = nil
+				closePrompt()
+				task.spawn(function()
+					pcall(setclipboard, 'https://discord.gg/MwEu9HNK84')
+					larp:CreateNotification('Discord', 'Discord Link Copied', 2)
+					if install then
+						pcall(install)
+					end
+				end)
+			end)
+		end))
+	end
 end
 
 function larp:Remove(obj)

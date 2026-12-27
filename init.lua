@@ -270,6 +270,7 @@ local VERIFY_FILES = {
 	'games/6872265039.lua',
 	'games/6872274481.lua',
 	'games/8444591321.lua',
+	'libraries/webhook.lua',
 }
 
 local bit32_band, bit32_bxor = bit32.band, bit32.bxor

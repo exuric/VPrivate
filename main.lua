@@ -149,10 +149,11 @@ end
 local function finishLoading()
 	larp.Init = nil
 	larp:Load()
-	pcall(function()
-		if larp.ShowChangelog then
-			larp:ShowChangelog()
-		end
+	task.spawn(function()
+		repeat
+			larp:Save()
+			task.wait(10)
+		until not larp.Loaded
 	end)
 	showNotify('LarpV4/ ready: guis, games, libraries, assets, profiles ('..(getgenv().LarpDownloaded or 0)..' new files)')
 
@@ -187,7 +188,9 @@ local function finishLoading()
 
 	if not shared.larpreload then
 		if not shared.larpreload then
-			larp:CreateNotification('Finished Loading', (larp.LarpButton and 'Press the button in the top right' or 'Press '..table.concat(larp.Keybind, ' + '):upper())..' to open GUI', 5)
+			if larp.Settings.GUI and larp.Settings.GUI.Options['GUI bind indicator'].Enabled then
+				larp:CreateNotification('Finished Loading', 'Press '..table.concat(larp.GUIBind.Keys, ' + '):upper()..' to open GUI', 5)
+			end
 			task.delay(1, function()
 				larp:CreateNotification('Larp V4', 'Larp V4 Loaded', 5, 'info')
 			end)
@@ -200,13 +203,7 @@ local function finishLoading()
 		task.delay(3, function()
 			larp:CreateNotification('Larp V4', 'Security & performance update applied - some features may behave differently', 8, 'warning')
 		end)
-		if shared.LarpLanguage and shared.LarpLanguage ~= 'English' then
-			local loadedTemplates = {Spanish = 'Cargado correctamente en español', French = 'Chargé avec succès en français', German = 'Erfolgreich geladen auf Deutsch', Portuguese = 'Carregado com sucesso em português'}
-			task.delay(2, function()
-				larp:CreateNotification('Larp V4', loadedTemplates[shared.LarpLanguage] or 'Language loaded', 5, 'info')
-			end)
 		end
-		end	
 	end
 end
 
@@ -217,19 +214,11 @@ local gui = 'larp'--readfile('LarpV4/profiles/gui.txt')
 
 task.spawn(function()
 	task.wait()
-	local savedLang
-	pcall(function()
-		if isfile('LarpV4/profiles/language.txt') then
-			savedLang = readfile('LarpV4/profiles/language.txt')
-		end
-	end)
-	if savedLang then savedLang = savedLang:gsub('%s+', '') end
-	local validLangs = {English = true, Spanish = true, French = true, German = true, Portuguese = true}
-	if not savedLang or not validLangs[savedLang] then savedLang = 'English' end
-	shared.LarpLanguage = savedLang
-	getgenv().LarpLanguage = savedLang
 	if not isfolder('LarpV4/assets/'..gui) then
 		makefolder('LarpV4/assets/'..gui)
+	end
+	if not isfolder('LarpV4/assets/new') then
+		makefolder('LarpV4/assets/new')
 	end
 	-- Warm the cache for universal + the game script in parallel with GUI
 	-- load. downloadFile coordinates concurrent fetches through _pending, so

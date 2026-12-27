@@ -5,6 +5,7 @@ $files = @(
 	'libraries/entity.lua',
 	'libraries/hash.lua',
 	'libraries/prediction.lua',
+	'libraries/webhook.lua',
 	'games/universal.lua',
 	'games/6872265039.lua',
 	'games/6872274481.lua',

@@ -1,11 +1,9 @@
---This watermark is used to delete the file if its cached, remove it to make the file persist after larp updates.
 local entitylib = {
 	isAlive = false,
 	character = {},
 	List = {},
 	Connections = {},
 	PlayerConnections = {},
-	NpcConnections = {},
 	EntityThreads = {},
 	Running = false,
 	Events = setmetatable({}, {
@@ -45,7 +43,7 @@ end
 local playersService = cloneref(game:GetService('Players'))
 local inputService = cloneref(game:GetService('UserInputService'))
 local lplr = playersService.LocalPlayer
-local gameCamera = workspace.CurrentCamera
+local gameCamera = cloneref(workspace.CurrentCamera or workspace:FindFirstChildWhichIsA('Camera') or Instance.new('Camera'))
 
 local function getMousePosition()
 	if inputService.TouchEnabled then
@@ -65,15 +63,23 @@ local function loopClean(tbl)
 	end
 end
 
-local function waitForChildOfType(obj, name, timeout, prop)
-	local checktick = tick() + timeout
-	local returned
+local function waitForChildOfType(obj, name, timeout, prop, namecheck)
+	local expireTime = os.clock() + timeout
+
 	repeat
-		returned = prop and obj[name] or obj:FindFirstChildOfClass(name)
-		if returned or checktick < tick() then break end
+		local result = prop and obj[name] or obj:FindFirstChildWhichIsA(name)
+		if result and namecheck then
+			if result.Name ~= namecheck then
+				result = nil
+			end
+		end
+
+		if result then
+			return cloneref(result)
+		end
+
 		task.wait()
-	until false
-	return returned
+	until expireTime < os.clock()
 end
 
 entitylib.targetCheck = function(entity)
@@ -106,9 +112,6 @@ end
 
 entitylib.IgnoreObject = RaycastParams.new()
 entitylib.IgnoreObject.RespectCanCollide = true
-entitylib.Raycast = function(origin, direction, params)
-	return workspace:Raycast(origin, direction, params)
-end
 entitylib.Wallcheck = function(origin, position, ignoreobject)
 	if typeof(ignoreobject) ~= 'Instance' then
 		local ignorelist = {gameCamera, lplr.Character}
@@ -127,21 +130,11 @@ entitylib.Wallcheck = function(origin, position, ignoreobject)
 		ignoreobject = entitylib.IgnoreObject
 		ignoreobject.FilterDescendantsInstances = ignorelist
 	end
-	return entitylib.Raycast(origin, position - origin, ignoreobject)
+	return workspace.Raycast(workspace, origin, (position - origin), ignoreobject)
 end
-
-local entityMouseCache = { at = 0, result = nil, origin = Vector3.zero }
 
 entitylib.EntityMouse = function(entitysettings)
 	if entitylib.isAlive then
-		local now = os.clock()
-		local origin = entitysettings.Origin or entitylib.character.HumanoidRootPart.Position
-		if entityMouseCache.result and now - entityMouseCache.at < 0.05 and (entityMouseCache.origin - origin).Magnitude < 1 then
-			local cached = entityMouseCache.result
-			if cached and cached.Character and cached.Character.Parent and entitylib.isVulnerable(cached) then
-				return cached
-			end
-		end
 		local mouseLocation, sortingTable = entitysettings.MouseOrigin or getMousePosition(), {}
 		for _, entity in entitylib.List do
 			if not entitysettings.Players and entity.Player then continue end
@@ -165,11 +158,8 @@ entitylib.EntityMouse = function(entitysettings)
 
 		for _, v in sortingTable do
 			if entitysettings.Wallcheck then
-				if entitylib.Wallcheck(origin, v.Entity[entitysettings.Part].Position, entitysettings.Wallcheck) then continue end
+				if entitylib.Wallcheck(entitysettings.Origin, v.Entity[entitysettings.Part].Position, entitysettings.Wallcheck) then continue end
 			end
-			entityMouseCache.result = v.Entity
-			entityMouseCache.at = now
-			entityMouseCache.origin = origin
 			table.clear(entitysettings)
 			table.clear(sortingTable)
 			return v.Entity
@@ -256,34 +246,6 @@ entitylib.getEntity = function(char)
 	end
 end
 
-local function isNpcCandidate(char)
-	if typeof(char) ~= 'Instance' or not char:IsA('Model') then return false end
-	if not char:FindFirstChildOfClass('Humanoid') or not char:FindFirstChild('HumanoidRootPart') then return false end
-	if playersService:GetPlayerFromCharacter(char) then return false end
-	if lplr and lplr.Character and (char == lplr.Character or char:IsDescendantOf(lplr.Character)) then return false end
-	if char.Name:lower():find('viewmodel') then return false end
-	return true
-end
-
-local function addNpc(char)
-	if not isNpcCandidate(char) or entitylib.getEntity(char) then return end
-	entitylib.addEntity(char, nil, nil, os.clock())
-	local conn
-	conn = char.AncestryChanged:Connect(function()
-		if not char.Parent then
-			if conn then
-				conn:Disconnect()
-			end
-			conn = nil
-			entitylib.removeEntity(char)
-			if entitylib.NpcConnections then
-				entitylib.NpcConnections[char] = nil
-			end
-		end
-	end)
-	entitylib.NpcConnections[char] = conn
-end
-
 entitylib.addEntity = function(char, plr, teamfunc, spawntime)
 	if not char then
 		return
@@ -291,8 +253,8 @@ entitylib.addEntity = function(char, plr, teamfunc, spawntime)
 
 	entitylib.EntityThreads[char] = task.spawn(function()
 		local hum = waitForChildOfType(char, 'Humanoid', 10)
-		local humrootpart = hum and waitForChildOfType(hum, 'RootPart', workspace.StreamingEnabled and 9e9 or 10, true)
-		local head = char:WaitForChild('Head', 10) or humrootpart
+		local humrootpart = hum and waitForChildOfType(hum, 'RootPart', workspace.StreamingEnabled and math.huge or 10, true, 'HumanoidRootPart')
+		local head = cloneref(char:WaitForChild('Head', 10) or humrootpart or workspace)
 
 		if hum and humrootpart then
 			local entity = {
@@ -329,24 +291,6 @@ entitylib.addEntity = function(char, plr, teamfunc, spawntime)
 				table.insert(entitylib.List, entity)
 				entitylib.Events.EntityAdded:Fire(entity)
 			end
-			--[[table.insert(entity.Connections, char.ChildRemoved:Connect(function(part)
-				if (part == humrootpart or part == hum or part == head) then
-					local found = char:FindFirstChild(part.Name)
-					if found then
-						if part == humrootpart then
-							entity.HumanoidRootPart = found
-							entity.RootPart = found
-							humrootpart = found
-							return
-						elseif part == head then
-							entity.Head = found
-							head = found
-							return
-						end
-					end
-					entitylib.removeEntity(char, plr == lplr)
-				end
-			end))]]
 		end
 
 		entitylib.EntityThreads[char] = nil
@@ -451,23 +395,12 @@ entitylib.start = function()
 			entitylib.removePlayer(player)
 		end),
 		workspace:GetPropertyChangedSignal('CurrentCamera'):Connect(function()
-			gameCamera = workspace.CurrentCamera or workspace:FindFirstChildWhichIsA('Camera')
-		end),
-		workspace.DescendantAdded:Connect(function(inst)
-			if inst:IsA('Model') then
-				task.spawn(addNpc, inst)
-			end
+			gameCamera = cloneref(workspace.CurrentCamera or workspace:FindFirstChildWhichIsA('Camera') or Instance.new('Camera'))
 		end)
 	}
 
 	for _, player in playersService:GetPlayers() do
 		entitylib.addPlayer(player)
-	end
-
-	for _, char in workspace:GetDescendants() do
-		if char:IsA('Model') then
-			addNpc(char)
-		end
 	end
 
 	entitylib.Running = true
@@ -495,11 +428,6 @@ entitylib.stop = function()
 		task.cancel(thread)
 	end
 
-	for char, conn in entitylib.NpcConnections do
-		conn:Disconnect()
-		entitylib.removeEntity(char)
-	end
-	table.clear(entitylib.NpcConnections)
 	table.clear(entitylib.PlayerConnections)
 	table.clear(entitylib.EntityThreads)
 	table.clear(entitylib.Connections)

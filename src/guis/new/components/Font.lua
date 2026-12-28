@@ -1,5 +1,6 @@
 local fonts = {
 	props.Default,
+	'Vape',
 	'Custom'
 }
 
@@ -7,6 +8,34 @@ for _, v in Enum.Font:GetEnumItems() do
 	if not table.find(fonts, v.Name) then
 		table.insert(fonts, v.Name)
 	end
+end
+
+local vapeFont
+local function getVapeFont()
+	if vapeFont then
+		return vapeFont
+	end
+
+	local ok, font = pcall(function()
+		local regular = getlarpasset('LarpV4/assets/larp/proximanova.ttf')
+		local bold = getlarpasset('LarpV4/assets/larp/proximanova_bold.ttf')
+		if type(regular) ~= 'string' or regular == '' or type(bold) ~= 'string' or bold == '' then
+			error('missing Vape font assets')
+		end
+
+		local familyPath = 'LarpV4/assets/larp/proximanova.json'
+		local family = '{"name":"Proxima Nova","faces":[{"name":"Regular","weight":400,"style":"normal","assetId":"'..regular..'"},{"name":"Bold","weight":700,"style":"normal","assetId":"'..bold..'"}]}'
+		writefile(familyPath, family)
+		return Font.new(getcustomasset(familyPath), Enum.FontWeight.Regular)
+	end)
+
+	if not ok or not font then
+		local fallbackOk, fallback = pcall(Font.new, 'rbxasset://fonts/families/GothamSSm.json', Enum.FontWeight.Medium)
+		font = fallbackOk and fallback or Font.fromEnum(Enum.Font.Gotham)
+	end
+
+	vapeFont = font
+	return vapeFont
 end
 
 local component = {
@@ -21,7 +50,10 @@ fontdropdown = components.Dropdown({
 	List = fonts,
 	Function = function(val)
 		fontbox.Object.Visible = val == 'Custom' and fontdropdown.Object.Visible
-		if val ~= 'Custom' then
+		if val == 'Vape' then
+			component.Value = getVapeFont()
+			props.Function(component.Value)
+		elseif val ~= 'Custom' then
 			component.Value = Font.fromEnum(Enum.Font[val])
 			props.Function(component.Value)
 		else

@@ -1904,9 +1904,9 @@ function larp:LoadGUI()
 		
 		local targetinfo = {
 			Targets = {},
-			Object = Holder,
 			Health = 0,
-			MaxHealth = 0
+			MaxHealth = 0,
+			Percent = nil
 		}
 		local TargetInfoOverlay
 		local BackgroundTransparency = {
@@ -1934,41 +1934,61 @@ function larp:LoadGUI()
 		})
 		
 		local Holder = Instance.new('Frame')
-		Holder.Size = UDim2.fromOffset(240, 89)
+		targetinfo.Object = Holder
+		Holder.Name = 'TargetInfo'
+		Holder.Size = UDim2.fromOffset(256, 72)
 		Holder.BackgroundColor3 = color.Dark(uipallet.Main, 0.1)
 		Holder.BackgroundTransparency = 0.5
 		Holder.Parent = TargetInfoOverlay.Children
 		local BlurHolder = addBlur(Holder, nil, true)
 		BlurHolder.Visible = false
-		addCorner(Holder)
+		addCorner(Holder, UDim.new(0, 12))
+		
 		local Headshot = Instance.new('ImageLabel')
-		Headshot.Size = UDim2.fromOffset(26, 27)
-		Headshot.Position = UDim2.fromOffset(19, 17)
+		Headshot.Name = 'Headshot'
+		Headshot.Size = UDim2.fromOffset(48, 48)
+		Headshot.Position = UDim2.fromOffset(12, 12)
 		Headshot.BackgroundColor3 = uipallet.Main
+		Headshot.BackgroundTransparency = 0
+		Headshot.BorderSizePixel = 0
 		Headshot.Image = 'rbxthumb://type=AvatarHeadShot&id=1&w=420&h=420'
+		Headshot.ScaleType = Enum.ScaleType.Crop
 		Headshot.Parent = Holder
-		addCorner(Headshot)
+		addCorner(Headshot, UDim.new(0, 12))
+		
+		local AvatarStroke = Instance.new('UIStroke')
+		AvatarStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+		AvatarStroke.Color = color.Light(uipallet.Main, 0.22)
+		AvatarStroke.Thickness = 1
+		AvatarStroke.Transparency = 0.25
+		AvatarStroke.Parent = Headshot
+		
 		local HurtFlash = Instance.new('Frame')
 		HurtFlash.Size = UDim2.fromScale(1, 1)
 		HurtFlash.BackgroundTransparency = 1
 		HurtFlash.BackgroundColor3 = Color3.new(1, 0, 0)
+		HurtFlash.BorderSizePixel = 0
 		HurtFlash.Parent = Headshot
-		addCorner(HurtFlash)
+		addCorner(HurtFlash, UDim.new(0, 12))
+		
 		local HeadshotBlur = addBlur(Headshot)
 		HeadshotBlur.Enabled = false
+		
 		local Name = Instance.new('TextLabel')
-		Name.Size = UDim2.fromOffset(145, 20)
-		Name.Position = UDim2.fromOffset(54, 20)
+		Name.Size = UDim2.fromOffset(114, 20)
+		Name.Position = UDim2.fromOffset(72, 12)
 		Name.BackgroundTransparency = 1
 		Name.Text = 'Target name'
 		Name.TextXAlignment = Enum.TextXAlignment.Left
-		Name.TextYAlignment = Enum.TextYAlignment.Top
-		Name.TextScaled = true
-		Name.TextColor3 = color.Light(uipallet.Text, 0.4)
+		Name.TextYAlignment = Enum.TextYAlignment.Center
+		Name.TextSize = 15
+		Name.TextTruncate = Enum.TextTruncate.AtEnd
+		Name.TextColor3 = Color3.fromRGB(242, 242, 245)
 		Name.TextStrokeTransparency = 1
 		Name.FontFace = uipallet.Font
+		
 		local NameShadow = Name:Clone()
-		NameShadow.Position = UDim2.fromOffset(55, 21)
+		NameShadow.Position = UDim2.fromOffset(73, 13)
 		NameShadow.TextColor3 = Color3.new()
 		NameShadow.TextTransparency = 0.65
 		NameShadow.Visible = false
@@ -1979,44 +1999,113 @@ function larp:LoadGUI()
 			end)
 		end
 		Name.Parent = Holder
+		
+		local HealthValue = Instance.new('TextLabel')
+		HealthValue.Name = 'HealthValue'
+		HealthValue.AnchorPoint = Vector2.new(1, 0)
+		HealthValue.Position = UDim2.new(1, -12, 0, 13)
+		HealthValue.Size = UDim2.fromOffset(50, 18)
+		HealthValue.BackgroundTransparency = 1
+		HealthValue.Text = '100%'
+		HealthValue.TextXAlignment = Enum.TextXAlignment.Right
+		HealthValue.TextYAlignment = Enum.TextYAlignment.Center
+		HealthValue.TextSize = 13
+		HealthValue.TextColor3 = Color3.fromRGB(170, 170, 176)
+		HealthValue.FontFace = uipallet.Font
+		HealthValue.Parent = Holder
+		
 		local HealthBKG = Instance.new('Frame')
 		HealthBKG.Name = 'HealthBKG'
-		HealthBKG.Size = UDim2.fromOffset(200, 9)
-		HealthBKG.Position = UDim2.fromOffset(20, 56)
+		HealthBKG.Size = UDim2.fromOffset(172, 9)
+		HealthBKG.Position = UDim2.fromOffset(72, 42)
 		HealthBKG.BackgroundColor3 = uipallet.Main
 		HealthBKG.BorderSizePixel = 0
+		HealthBKG.ClipsDescendants = true
 		HealthBKG.Parent = Holder
 		addCorner(HealthBKG, UDim.new(1, 0))
-		local Health = HealthBKG:Clone()
-		Health.Size = UDim2.fromScale(0.8, 1)
-		Health.Position = UDim2.new()
-		Health.BackgroundColor3 = Color3.fromHSV(1 / 2.5, 0.89, 0.75)
+		
+		local HealthTrackStroke = Instance.new('UIStroke')
+		HealthTrackStroke.Color = Color3.new(1, 1, 1)
+		HealthTrackStroke.Thickness = 1
+		HealthTrackStroke.Transparency = 0.92
+		HealthTrackStroke.Parent = HealthBKG
+		
+		local HealthLag = Instance.new('Frame')
+		HealthLag.Name = 'HealthLag'
+		HealthLag.Size = UDim2.fromScale(1, 1)
+		HealthLag.BackgroundColor3 = Color3.fromRGB(255, 82, 82)
+		HealthLag.BackgroundTransparency = 0.35
+		HealthLag.BorderSizePixel = 0
+		HealthLag.Parent = HealthBKG
+		addCorner(HealthLag, UDim.new(1, 0))
+		
+		local Health = Instance.new('Frame')
+		Health.Name = 'Health'
+		Health.Size = UDim2.fromScale(1, 1)
+		Health.Position = UDim2.fromOffset(0, 0)
+		Health.BackgroundColor3 = Color3.fromHSV(1 / 3, 0.72, 0.92)
+		Health.BorderSizePixel = 0
 		Health.Parent = HealthBKG
+		addCorner(Health, UDim.new(1, 0))
+		
+		local HealthGradient = Instance.new('UIGradient')
+		HealthGradient.Rotation = 90
+		HealthGradient.Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.fromHSV(1 / 3, 0.55, 1)),
+			ColorSequenceKeypoint.new(1, Color3.fromHSV(1 / 3, 0.8, 0.78))
+		})
+		HealthGradient.Parent = Health
+		
 		Health:GetPropertyChangedSignal('Size'):Connect(function()
 			Health.Visible = Health.Size.X.Scale > 0.01
 		end)
-		local Armor = Health:Clone()
-		Armor.Size = UDim2.new()
-		Armor.Position = UDim2.fromScale(1, 0)
+		
+		local Armor = Instance.new('Frame')
+		Armor.Name = 'Armor'
+		Armor.Size = UDim2.fromScale(0, 1)
 		Armor.AnchorPoint = Vector2.new(1, 0)
-		Armor.BackgroundColor3 = Color3.fromRGB(255, 170, 0)
+		Armor.Position = UDim2.fromScale(1, 0)
+		Armor.BackgroundColor3 = Color3.fromRGB(255, 196, 70)
+		Armor.BorderSizePixel = 0
 		Armor.Visible = false
 		Armor.Parent = HealthBKG
+		addCorner(Armor, UDim.new(1, 0))
+		
 		Armor:GetPropertyChangedSignal('Size'):Connect(function()
 			Armor.Visible = Armor.Size.X.Scale > 0.01
 		end)
+		
 		local HealthBlur = addBlur(HealthBKG)
 		HealthBlur.Enabled = false
+		
 		local Stroke = Instance.new('UIStroke')
+		Stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 		Stroke.Enabled = false
+		Stroke.Thickness = 1
 		Stroke.Color = Color3.fromHSV(0.44, 1, 1)
 		Stroke.Parent = Holder
+		
+		local function UpdateCustomColors(hue, sat, val)
+			Holder.BackgroundColor3 = Color3.fromHSV(hue, sat, val)
+			local darkVal = math.max(val - 0.1, 0.075)
+			Headshot.BackgroundColor3 = Color3.fromHSV(hue, sat, darkVal)
+			HealthBKG.BackgroundColor3 = Headshot.BackgroundColor3
+			AvatarStroke.Color = Color3.fromHSV(hue, sat * 0.65, math.min(val + 0.22, 1))
+		end
+		
+		local function ResetColors()
+			Holder.BackgroundColor3 = color.Dark(uipallet.Main, 0.1)
+			Headshot.BackgroundColor3 = uipallet.Main
+			HealthBKG.BackgroundColor3 = uipallet.Main
+			AvatarStroke.Color = color.Light(uipallet.Main, 0.22)
+		end
 		
 		TargetInfoOverlay:CreateFont({
 			Name = 'Font',
 			Default = 'Arimo',
 			Function = function(val)
 				Name.FontFace = val
+				HealthValue.FontFace = val
 			end
 		})
 		DisplayName = TargetInfoOverlay:CreateToggle({
@@ -2051,13 +2140,9 @@ function larp:LoadGUI()
 			Function = function(callback)
 				BKGColor.Object.Visible = callback
 				if callback then
-					Holder.BackgroundColor3 = Color3.fromHSV(BKGColor.Hue, BKGColor.Sat, BKGColor.Value)
-					Headshot.BackgroundColor3 = Color3.fromHSV(BKGColor.Hue, BKGColor.Sat, math.max(BKGColor.Value - 0.1, 0.075))
-					HealthBKG.BackgroundColor3 = Headshot.BackgroundColor3
+					UpdateCustomColors(BKGColor.Hue, BKGColor.Sat, BKGColor.Value)
 				else
-					Holder.BackgroundColor3 = color.Dark(uipallet.Main, 0.1)
-					Headshot.BackgroundColor3 = uipallet.Main
-					HealthBKG.BackgroundColor3 = uipallet.Main
+					ResetColors()
 				end
 			end
 		})
@@ -2065,9 +2150,7 @@ function larp:LoadGUI()
 			Name = 'Color',
 			Function = function(hue, sat, val)
 				if CustomColor.Enabled then
-					Holder.BackgroundColor3 = Color3.fromHSV(hue, sat, val)
-					Headshot.BackgroundColor3 = Color3.fromHSV(hue, sat, math.max(val - 0.1, 0))
-					HealthBKG.BackgroundColor3 = Headshot.BackgroundColor3
+					UpdateCustomColors(hue, sat, val)
 				end
 			end,
 			Darker = true,
@@ -2122,14 +2205,36 @@ function larp:LoadGUI()
 		
 				if entity.Health ~= self.Health or entity.MaxHealth ~= self.MaxHealth then
 					local percent = math.max(entity.Health / entity.MaxHealth, 0)
+					local clamped = math.min(percent, 1)
+					local hue = math.clamp(clamped * 0.33, 0, 0.33)
+					local fillColor = Color3.fromHSV(hue, 0.74, 0.92)
+					local previous = self.Percent or clamped
 		
-					tween:Tween(Health, TweenInfo.new(0.3), {
-						Size = UDim2.fromScale(math.min(percent, 1), 1), BackgroundColor3 = Color3.fromHSV(math.clamp(percent / 2.5, 0, 1), 0.89, 0.75)
+					if percent < previous then
+						tween:Tween(HealthLag, TweenInfo.new(0.55, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+							Size = UDim2.fromScale(clamped, 1)
+						}, 'targetlag')
+					else
+						tween:Cancel(HealthLag, 'targetlag')
+						HealthLag.Size = UDim2.fromScale(clamped, 1)
+					end
+		
+					HealthGradient.Color = ColorSequence.new({
+						ColorSequenceKeypoint.new(0, Color3.fromHSV(hue, 0.55, 1)),
+						ColorSequenceKeypoint.new(1, Color3.fromHSV(hue, 0.8, 0.78))
+					})
+		
+					tween:Tween(Health, TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+						Size = UDim2.fromScale(clamped, 1),
+						BackgroundColor3 = fillColor
 					})
 		
 					tween:Tween(Armor, TweenInfo.new(0.3), {
 						Size = UDim2.fromScale(math.clamp(percent - 1, 0, 0.8), 1)
 					})
+		
+					HealthValue.Text = tostring(math.floor(clamped * 100 + 0.5))..'%'
+					HealthValue.TextColor3 = Color3.fromHSV(hue, 0.35, 1)
 		
 					if self.Health > entity.Health and self.LastTarget == entity then
 						tween:Cancel(HurtFlash)
@@ -2139,6 +2244,7 @@ function larp:LoadGUI()
 						})
 					end
 		
+					self.Percent = clamped
 					self.Health = entity.Health
 					self.MaxHealth = entity.MaxHealth
 				end
@@ -2152,6 +2258,7 @@ function larp:LoadGUI()
 		end
 		
 		larp.Libraries.targetinfo = targetinfo
+		
 	end)
 	
 	larp:Clean(task.spawn(function()
@@ -4440,6 +4547,7 @@ components = {
 	Font = function(props, children, api)
 		local fonts = {
 			props.Default,
+			'Vape',
 			'Custom'
 		}
 		
@@ -4447,6 +4555,34 @@ components = {
 			if not table.find(fonts, v.Name) then
 				table.insert(fonts, v.Name)
 			end
+		end
+		
+		local vapeFont
+		local function getVapeFont()
+			if vapeFont then
+				return vapeFont
+			end
+		
+			local ok, font = pcall(function()
+				local regular = getlarpasset('LarpV4/assets/larp/proximanova.ttf')
+				local bold = getlarpasset('LarpV4/assets/larp/proximanova_bold.ttf')
+				if type(regular) ~= 'string' or regular == '' or type(bold) ~= 'string' or bold == '' then
+					error('missing Vape font assets')
+				end
+		
+				local familyPath = 'LarpV4/assets/larp/proximanova.json'
+				local family = '{"name":"Proxima Nova","faces":[{"name":"Regular","weight":400,"style":"normal","assetId":"'..regular..'"},{"name":"Bold","weight":700,"style":"normal","assetId":"'..bold..'"}]}'
+				writefile(familyPath, family)
+				return Font.new(getcustomasset(familyPath), Enum.FontWeight.Regular)
+			end)
+		
+			if not ok or not font then
+				local fallbackOk, fallback = pcall(Font.new, 'rbxasset://fonts/families/GothamSSm.json', Enum.FontWeight.Medium)
+				font = fallbackOk and fallback or Font.fromEnum(Enum.Font.Gotham)
+			end
+		
+			vapeFont = font
+			return vapeFont
 		end
 		
 		local component = {
@@ -4461,7 +4597,10 @@ components = {
 			List = fonts,
 			Function = function(val)
 				fontbox.Object.Visible = val == 'Custom' and fontdropdown.Object.Visible
-				if val ~= 'Custom' then
+				if val == 'Vape' then
+					component.Value = getVapeFont()
+					props.Function(component.Value)
+				elseif val ~= 'Custom' then
 					component.Value = Font.fromEnum(Enum.Font[val])
 					props.Function(component.Value)
 				else
@@ -4795,9 +4934,9 @@ components = {
 	end,
 	GUISlider = function(props, children, api)
 		local component = {
-			CustomColor = true,
+			CustomColor = false,
 			Hue = 0,
-			Notch = 4,
+			Notch = 8,
 			Rainbow = false,
 			Sat = 0,
 			Type = 'GUISlider',
@@ -4810,17 +4949,22 @@ components = {
 			Color3.fromRGB(5, 133, 104),
 			Color3.fromRGB(47, 122, 229),
 			Color3.fromRGB(126, 84, 217),
-			Color3.fromRGB(232, 96, 152)
+			Color3.fromRGB(232, 96, 152),
+			Color3.fromRGB(255, 255, 255)
 		}
 		local colorPositions = {
-			4,
-			33,
-			62,
-			90,
-			119,
-			148,
-			177
+			3,
+			28,
+			53,
+			78,
+			103,
+			128,
+			153,
+			178
 		}
+		local function notchFromValue(value)
+			return math.clamp(math.floor(math.clamp(value, 0, 1) * #colors) + 1, 1, #colors)
+		end
 		
 		local function createSlider(name, gradientColor)
 			local slider = Instance.new('TextButton')
@@ -4884,7 +5028,7 @@ components = {
 				reset.Parent = slider
 		
 				reset.MouseButton1Click:Connect(function()
-					component:SetValue(nil, nil, nil, 4)
+					component:SetValue(nil, nil, nil, #colors)
 				end)
 			end
 		
@@ -4962,9 +5106,10 @@ components = {
 			colorframe.BackgroundColor3 = colorValue
 			colorframe.BorderSizePixel = 0
 			colorframe.Position = UDim2.fromOffset(colorXPos, 0)
-			colorframe.Size = UDim2.fromOffset(27 + (((index + 1) % 2) == 0 and 1 or 0), 2)
+			local width = index == 1 and 25 or 24
+			colorframe.Size = UDim2.fromOffset(width, 2)
 			colorframe.Parent = holder
-			colorXPos += (colorframe.Size.X.Offset + 1)
+			colorXPos += (width + 1)
 		end
 		local preview = Instance.new('ImageButton')
 		preview.BackgroundTransparency = 1
@@ -5023,7 +5168,7 @@ components = {
 		knob.Image = getlarpasset('LarpV4/assets/new/'..(component.CustomColor and 'customtheme' or 'theme')..'.png')
 		knob.ImageColor3 = component.CustomColor and Color3.new(1, 1, 1) or Color3.fromHSV(component.Hue, component.Sat, component.Value)
 		knob.Name = 'Knob'
-		knob.Position = UDim2.fromOffset(colorPositions[component.Notch or 4] - 3, -5)
+		knob.Position = UDim2.fromOffset(colorPositions[component.Notch or #colors] - 3, -5)
 		knob.Size = UDim2.fromOffset(26, 12)
 		knob.Parent = holder
 		props.Function = props.Function or function() end
@@ -5042,6 +5187,9 @@ components = {
 			ColorSequenceKeypoint.new(0, Color3.fromHSV(0, 0, 0)),
 			ColorSequenceKeypoint.new(1, Color3.fromHSV(component.Hue, component.Sat, 1))
 		}))
+		colorSlider.Holder.Fill.Size = UDim2.fromScale(math.clamp(component.Hue, 0.04, 0.96), 1)
+		satSlider.Holder.Fill.Size = UDim2.fromScale(math.clamp(component.Sat, 0.04, 0.96), 1)
+		vibSlider.Holder.Fill.Size = UDim2.fromScale(math.clamp(component.Value, 0.04, 0.96), 1)
 		
 		local normalknob = getlarpasset('LarpV4/assets/new/theme.png')
 		local rainbowknob = getlarpasset('LarpV4/assets/new/customtheme.png')
@@ -5056,7 +5204,7 @@ components = {
 			if self.Rainbow or data.CustomColor then
 				self:SetValue(data.Hue, data.Sat, data.Value)
 			else
-				self:SetValue(nil, nil, nil, data.Notch)
+				self:SetValue(nil, nil, nil, data.Notch or self.Notch or #colors)
 			end
 		end
 		
@@ -5115,7 +5263,7 @@ components = {
 		
 				if newNotch ~= currentNotch then
 					tween:Tween(knob, uipallet.Tween, {
-						Position = UDim2.fromOffset(colorPositions[n or 4] - 3, -5)
+						Position = UDim2.fromOffset(colorPositions[n or self.Notch or #colors] - 3, -5)
 					})
 				end
 			end
@@ -5175,7 +5323,7 @@ components = {
 					end)
 				end)
 			else
-				self:SetValue(nil, nil, nil, 4)
+				self:SetValue(nil, nil, nil, #colors)
 				knob.Image = normalknob
 				local index = table.find(larp.RainbowSliders, self)
 				if index then
@@ -5224,7 +5372,7 @@ components = {
 				local releaseConnection
 				local moveConnection = inputService.InputChanged:Connect(function(newInput)
 					if newInput.UserInputType == (input.UserInputType == Enum.UserInputType.MouseButton1 and Enum.UserInputType.MouseMovement or Enum.UserInputType.Touch) then
-						component:SetValue(nil, nil, nil, math.clamp(math.round((newInput.Position.X - holder.AbsolutePosition.X) / scale.Scale / 27), 1, 7))
+						component:SetValue(nil, nil, nil, notchFromValue((newInput.Position.X - holder.AbsolutePosition.X) / holder.AbsoluteSize.X))
 					end
 				end)
 		
@@ -5235,7 +5383,7 @@ components = {
 					end
 				end)
 		
-				component:SetValue(nil, nil, nil, math.clamp(math.round((input.Position.X - holder.AbsolutePosition.X) / scale.Scale / 27), 1, 7))
+				component:SetValue(nil, nil, nil, notchFromValue((input.Position.X - holder.AbsolutePosition.X) / holder.AbsoluteSize.X))
 			end
 		end)
 		

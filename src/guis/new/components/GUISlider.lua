@@ -1,7 +1,7 @@
 local component = {
-	CustomColor = true,
+	CustomColor = false,
 	Hue = 0,
-	Notch = 4,
+	Notch = 8,
 	Rainbow = false,
 	Sat = 0,
 	Type = 'GUISlider',
@@ -14,17 +14,22 @@ local colors = {
 	Color3.fromRGB(5, 133, 104),
 	Color3.fromRGB(47, 122, 229),
 	Color3.fromRGB(126, 84, 217),
-	Color3.fromRGB(232, 96, 152)
+	Color3.fromRGB(232, 96, 152),
+	Color3.fromRGB(255, 255, 255)
 }
 local colorPositions = {
-	4,
-	33,
-	62,
-	90,
-	119,
-	148,
-	177
+	3,
+	28,
+	53,
+	78,
+	103,
+	128,
+	153,
+	178
 }
+local function notchFromValue(value)
+	return math.clamp(math.floor(math.clamp(value, 0, 1) * #colors) + 1, 1, #colors)
+end
 
 local function createSlider(name, gradientColor)
 	local slider = Instance.new('TextButton')
@@ -88,7 +93,7 @@ local function createSlider(name, gradientColor)
 		reset.Parent = slider
 
 		reset.MouseButton1Click:Connect(function()
-			component:SetValue(nil, nil, nil, 4)
+			component:SetValue(nil, nil, nil, #colors)
 		end)
 	end
 
@@ -166,9 +171,10 @@ for index, colorValue in colors do
 	colorframe.BackgroundColor3 = colorValue
 	colorframe.BorderSizePixel = 0
 	colorframe.Position = UDim2.fromOffset(colorXPos, 0)
-	colorframe.Size = UDim2.fromOffset(27 + (((index + 1) % 2) == 0 and 1 or 0), 2)
+	local width = index == 1 and 25 or 24
+	colorframe.Size = UDim2.fromOffset(width, 2)
 	colorframe.Parent = holder
-	colorXPos += (colorframe.Size.X.Offset + 1)
+	colorXPos += (width + 1)
 end
 local preview = Instance.new('ImageButton')
 preview.BackgroundTransparency = 1
@@ -227,7 +233,7 @@ knob.BackgroundTransparency = 1
 knob.Image = getlarpasset('LarpV4/assets/new/'..(component.CustomColor and 'customtheme' or 'theme')..'.png')
 knob.ImageColor3 = component.CustomColor and Color3.new(1, 1, 1) or Color3.fromHSV(component.Hue, component.Sat, component.Value)
 knob.Name = 'Knob'
-knob.Position = UDim2.fromOffset(colorPositions[component.Notch or 4] - 3, -5)
+knob.Position = UDim2.fromOffset(colorPositions[component.Notch or #colors] - 3, -5)
 knob.Size = UDim2.fromOffset(26, 12)
 knob.Parent = holder
 props.Function = props.Function or function() end
@@ -246,6 +252,9 @@ local vibSlider = createSlider('Vibrance', ColorSequence.new({
 	ColorSequenceKeypoint.new(0, Color3.fromHSV(0, 0, 0)),
 	ColorSequenceKeypoint.new(1, Color3.fromHSV(component.Hue, component.Sat, 1))
 }))
+colorSlider.Holder.Fill.Size = UDim2.fromScale(math.clamp(component.Hue, 0.04, 0.96), 1)
+satSlider.Holder.Fill.Size = UDim2.fromScale(math.clamp(component.Sat, 0.04, 0.96), 1)
+vibSlider.Holder.Fill.Size = UDim2.fromScale(math.clamp(component.Value, 0.04, 0.96), 1)
 
 local normalknob = getlarpasset('LarpV4/assets/new/theme.png')
 local rainbowknob = getlarpasset('LarpV4/assets/new/customtheme.png')
@@ -260,7 +269,7 @@ function component:Load(data)
 	if self.Rainbow or data.CustomColor then
 		self:SetValue(data.Hue, data.Sat, data.Value)
 	else
-		self:SetValue(nil, nil, nil, data.Notch)
+		self:SetValue(nil, nil, nil, data.Notch or self.Notch or #colors)
 	end
 end
 
@@ -319,7 +328,7 @@ function component:SetValue(h, s, v, n)
 
 		if newNotch ~= currentNotch then
 			tween:Tween(knob, uipallet.Tween, {
-				Position = UDim2.fromOffset(colorPositions[n or 4] - 3, -5)
+				Position = UDim2.fromOffset(colorPositions[n or self.Notch or #colors] - 3, -5)
 			})
 		end
 	end
@@ -379,7 +388,7 @@ function component:Toggle()
 			end)
 		end)
 	else
-		self:SetValue(nil, nil, nil, 4)
+		self:SetValue(nil, nil, nil, #colors)
 		knob.Image = normalknob
 		local index = table.find(larp.RainbowSliders, self)
 		if index then
@@ -428,7 +437,7 @@ slider.InputBegan:Connect(function(input)
 		local releaseConnection
 		local moveConnection = inputService.InputChanged:Connect(function(newInput)
 			if newInput.UserInputType == (input.UserInputType == Enum.UserInputType.MouseButton1 and Enum.UserInputType.MouseMovement or Enum.UserInputType.Touch) then
-				component:SetValue(nil, nil, nil, math.clamp(math.round((newInput.Position.X - holder.AbsolutePosition.X) / scale.Scale / 27), 1, 7))
+				component:SetValue(nil, nil, nil, notchFromValue((newInput.Position.X - holder.AbsolutePosition.X) / holder.AbsoluteSize.X))
 			end
 		end)
 
@@ -439,7 +448,7 @@ slider.InputBegan:Connect(function(input)
 			end
 		end)
 
-		component:SetValue(nil, nil, nil, math.clamp(math.round((input.Position.X - holder.AbsolutePosition.X) / scale.Scale / 27), 1, 7))
+		component:SetValue(nil, nil, nil, notchFromValue((input.Position.X - holder.AbsolutePosition.X) / holder.AbsoluteSize.X))
 	end
 end)
 

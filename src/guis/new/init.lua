@@ -107,6 +107,13 @@ larp.Categories.Main:CreateDivider({
 })
 
 --[[
+	Combat
+]]
+larp.Categories.Combat:CreateModule({
+	Name = 'Aim Assist'
+})
+
+--[[
 	Friends
 ]]
 do

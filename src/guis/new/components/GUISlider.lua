@@ -1,11 +1,11 @@
 local component = {
-	CustomColor = false,
-	Hue = 0.46,
+	CustomColor = true,
+	Hue = 0,
 	Notch = 4,
 	Rainbow = false,
-	Sat = 0.96,
+	Sat = 0,
 	Type = 'GUISlider',
-	Value = 0.52
+	Value = 1
 }
 local colors = {
 	Color3.fromRGB(250, 50, 56),
@@ -224,10 +224,10 @@ ring4.Image = getlarpasset('LarpV4/assets/new/rainbow_4.png')
 ring4.Parent = rainbow
 local knob = Instance.new('ImageLabel')
 knob.BackgroundTransparency = 1
-knob.Image = getlarpasset('LarpV4/assets/new/theme.png')
-knob.ImageColor3 = colors[4]
+knob.Image = getlarpasset('LarpV4/assets/new/'..(component.CustomColor and 'customtheme' or 'theme')..'.png')
+knob.ImageColor3 = component.CustomColor and Color3.new(1, 1, 1) or Color3.fromHSV(component.Hue, component.Sat, component.Value)
 knob.Name = 'Knob'
-knob.Position = UDim2.fromOffset(colorPositions[4] - 3, -5)
+knob.Position = UDim2.fromOffset(colorPositions[component.Notch or 4] - 3, -5)
 knob.Size = UDim2.fromOffset(26, 12)
 knob.Parent = holder
 props.Function = props.Function or function() end

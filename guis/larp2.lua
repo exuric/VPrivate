@@ -2,9 +2,9 @@ local larp = {
 	ActiveBinds = {},
 	Categories = {},
 	GUIColor = {
-		Hue = 0.46,
-		Sat = 0.96,
-		Value = 0.52
+		Hue = 0,
+		Sat = 0,
+		Value = 1
 	},
 	HeldKeybinds = {},
 	Loaded = false,
@@ -2366,10 +2366,11 @@ function larp:LoadGUI()
 				button.BackgroundColor3 = accent and Color3.fromHSV(larp.GUIColor.Hue, larp.GUIColor.Sat, larp.GUIColor.Value) or color.Light(uipallet.Main, 0.06)
 				button.BorderSizePixel = 0
 				button.FontFace = uipallet.Font
+				button.AnchorPoint = Vector2.new(1, 0)
 				button.Position = UDim2.new(1, x, 1, -40)
 				button.Size = UDim2.fromOffset(88, 26)
 				button.Text = text
-				button.TextColor3 = Color3.new(1, 1, 1)
+				button.TextColor3 = accent and larp:TextColor(larp.GUIColor.Hue, larp.GUIColor.Sat, larp.GUIColor.Value) or Color3.new(1, 1, 1)
 				button.TextSize = 13
 				button.ZIndex = 22
 				button.Parent = window
@@ -4794,13 +4795,13 @@ components = {
 	end,
 	GUISlider = function(props, children, api)
 		local component = {
-			CustomColor = false,
-			Hue = 0.46,
+			CustomColor = true,
+			Hue = 0,
 			Notch = 4,
 			Rainbow = false,
-			Sat = 0.96,
+			Sat = 0,
 			Type = 'GUISlider',
-			Value = 0.52
+			Value = 1
 		}
 		local colors = {
 			Color3.fromRGB(250, 50, 56),
@@ -5019,10 +5020,10 @@ components = {
 		ring4.Parent = rainbow
 		local knob = Instance.new('ImageLabel')
 		knob.BackgroundTransparency = 1
-		knob.Image = getlarpasset('LarpV4/assets/new/theme.png')
-		knob.ImageColor3 = colors[4]
+		knob.Image = getlarpasset('LarpV4/assets/new/'..(component.CustomColor and 'customtheme' or 'theme')..'.png')
+		knob.ImageColor3 = component.CustomColor and Color3.new(1, 1, 1) or Color3.fromHSV(component.Hue, component.Sat, component.Value)
 		knob.Name = 'Knob'
-		knob.Position = UDim2.fromOffset(colorPositions[4] - 3, -5)
+		knob.Position = UDim2.fromOffset(colorPositions[component.Notch or 4] - 3, -5)
 		knob.Size = UDim2.fromOffset(26, 12)
 		knob.Parent = holder
 		props.Function = props.Function or function() end

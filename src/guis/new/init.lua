@@ -770,10 +770,11 @@ if shared.LarpPresetInstall then
 			button.BackgroundColor3 = accent and Color3.fromHSV(larp.GUIColor.Hue, larp.GUIColor.Sat, larp.GUIColor.Value) or color.Light(uipallet.Main, 0.06)
 			button.BorderSizePixel = 0
 			button.FontFace = uipallet.Font
+			button.AnchorPoint = Vector2.new(1, 0)
 			button.Position = UDim2.new(1, x, 1, -40)
 			button.Size = UDim2.fromOffset(88, 26)
 			button.Text = text
-			button.TextColor3 = Color3.new(1, 1, 1)
+			button.TextColor3 = accent and larp:TextColor(larp.GUIColor.Hue, larp.GUIColor.Sat, larp.GUIColor.Value) or Color3.new(1, 1, 1)
 			button.TextSize = 13
 			button.ZIndex = 22
 			button.Parent = window

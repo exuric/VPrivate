@@ -146,6 +146,19 @@ end
 	return content
 end
 
+local BEDWARS_UNIVERSE_ID = 2619619496
+local BEDWARS_GAME_PATH = 'LarpV4/games/6872274481.lua'
+local function resolveGameScript()
+	local placeId = tonumber(game.PlaceId) or 0
+	if placeId == 6872265039 then
+		return 'LarpV4/games/6872265039.lua', '6872265039', 6872265039
+	end
+	if placeId == 6872274481 or placeId == 8560631822 or placeId == 8444591321 or tonumber(game.GameId) == BEDWARS_UNIVERSE_ID then
+		return BEDWARS_GAME_PATH, 'bedwars', 6872274481
+	end
+	return 'LarpV4/games/'..placeId..'.lua', tostring(placeId), placeId
+end
+
 local function finishLoading()
 	larp.Init = nil
 	larp:Load()
@@ -157,29 +170,71 @@ local function finishLoading()
 	end)
 	showNotify('LarpV4/ ready: guis, games, libraries, assets, profiles ('..(getgenv().LarpDownloaded or 0)..' new files)')
 
+	local function luaQuote(value)
+		return '"'..tostring(value):gsub('[%c"\\]', function(char)
+			return ({['"'] = '\\"', ['\\'] = '\\\\', ['\n'] = '\\n', ['\r'] = '\\r', ['\t'] = '\\t'})[char] or string.format('\\%03d', char:byte())
+		end)..'"'
+	end
+
+	local function luaSerialize(value, seen)
+		local valueType = type(value)
+		if valueType == 'string' then
+			return luaQuote(value)
+		elseif valueType == 'number' then
+			if value ~= value or value == math.huge or value == -math.huge then
+				return '0'
+			end
+			return tostring(value)
+		elseif valueType == 'boolean' then
+			return value and 'true' or 'false'
+		elseif valueType ~= 'table' then
+			return 'nil'
+		end
+
+		seen = seen or {}
+		if seen[value] then
+			return 'nil'
+		end
+		seen[value] = true
+		local parts = {}
+		for key, item in pairs(value) do
+			local keyType = type(key)
+			local encodedKey
+			if keyType == 'string' then
+				encodedKey = '['..luaQuote(key)..']'
+			elseif keyType == 'number' and key == key and key ~= math.huge and key ~= -math.huge then
+				encodedKey = '['..tostring(key)..']'
+			end
+			if encodedKey then
+				local encodedValue = luaSerialize(item, seen)
+				if encodedValue ~= 'nil' then
+					parts[#parts + 1] = encodedKey..'='..encodedValue
+				end
+			end
+		end
+		seen[value] = nil
+		return '{'..table.concat(parts, ',')..'}'
+	end
+
 	local teleportedServers
 	larp:Clean(playersService.LocalPlayer.OnTeleport:Connect(function()
 		if (not teleportedServers) and (not shared.LarpIndependent) and (larp.AutoExecute == nil or larp.AutoExecute.Enabled) then
 			teleportedServers = true
-			local teleportScript = [[
-				shared.larpreload = true
-				if shared.LarpDeveloper and shared.LarpOwner then
-					loadstring(readfile('LarpV4/main.lua'), 'main')(_scriptconfig)
-				else
-					loadstring(game:HttpGet(']]..ROOT..'main'..[['/init.lua?v='..tick(), true), 'init')(_scriptconfig)
-				end
-			]]
-			local teleportConfig = httpService:JSONEncode(license)
-			teleportConfig = teleportConfig:gsub('":true', "=true"):gsub('{"', '{')
-			teleportConfig = teleportConfig:gsub(',"', ','):gsub('":', '=')
-			teleportConfig = teleportConfig:gsub('%[', '{'):gsub('%]', '}')
-			teleportScript = teleportScript:gsub('_key', tostring(license.Key or '_key'))
-			teleportScript = teleportScript:gsub('_scriptconfig', teleportConfig)
+			local configLiteral = luaSerialize(license or {})
+			local initUrl = ROOT..'main/init.lua?v='
+			local teleportScript = table.concat({
+				'shared.larpreload = true',
+				'if shared.LarpDeveloper and shared.LarpOwner then',
+				"\tloadstring(readfile('LarpV4/main.lua'), 'main')("..configLiteral..')',
+				'else',
+				'\tloadstring(game:HttpGet('..luaQuote(initUrl)..'..tick(), true), \'init\')('..configLiteral..')',
+				'end',
+			}, '\n')
 			if shared.LarpDeveloper and shared.LarpOwner then
 				teleportScript = 'shared.LarpDeveloper = true\n'..teleportScript
 			end
 			if shared.LarpCustomProfile then
-				teleportScript = 'shared.LarpCustomProfile = "'..shared.LarpCustomProfile..'"\n'..teleportScript
+				teleportScript = 'shared.LarpCustomProfile = '..luaQuote(shared.LarpCustomProfile)..'\n'..teleportScript
 			end
 			larp:Save()
 			queue_on_teleport(teleportScript)
@@ -224,7 +279,7 @@ task.spawn(function()
 	-- load. downloadFile coordinates concurrent fetches through _pending, so
 	-- the later calls that need these files will read the finished writefile.
 	do
-		local gamePath = 'LarpV4/games/'..(game.PlaceId == 8560631822 and 6872274481 or game.PlaceId)..'.lua'
+		local gamePath = resolveGameScript()
 		task.spawn(function() pcall(downloadFile, 'LarpV4/games/universal.lua') end)
 		task.spawn(function() pcall(downloadFile, gamePath) end)
 	end
@@ -247,30 +302,17 @@ task.spawn(function()
 			loadstring(downloadFile('LarpV4/games/universal.lua'), 'universal')(license)
 			task.wait()
 			do
-				local gamePath = 'LarpV4/games/'..(game.PlaceId == 8560631822 and 6872274481 or game.PlaceId)..'.lua'
+				local gamePath, chunkName, profilePlace = resolveGameScript()
+				larp.Place = profilePlace
 				if isfile(gamePath) then
 					local cached = readfile(gamePath)
 					if #cached < 100 or cached:sub(1, #LARPWATER) ~= LARPWATER then
 						pcall(delfile, gamePath)
 					end
 				end
-				local ok, err = pcall(function()
-					loadstring(downloadFile(gamePath), game.PlaceId == 8560631822 and 'bedwars' or tostring(game.PlaceId))(license)
+				pcall(function()
+					loadstring(downloadFile(gamePath), chunkName)(license)
 				end)
-			if not ok then
-				local msg = tostring(err or '')
-				local loaded = false
-				if game.GameId == 2619619496 and game.PlaceId ~= 6872274481 then
-					loaded = pcall(function()
-						loadstring(downloadFile('LarpV4/games/6872274481.lua'), 'bedwars')(license)
-					end)
-				end
-				if not loaded then
-					pcall(function()
-						larp:CreateNotification('LarpV4', 'No script for this game (PlaceId '..game.PlaceId..')', 6, 'alert')
-					end)
-				end
-			end
 			end
 			task.wait()
 			finishLoading()

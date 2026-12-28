@@ -107,13 +107,6 @@ larp.Categories.Main:CreateDivider({
 })
 
 --[[
-	Combat
-]]
-larp.Categories.Combat:CreateModule({
-	Name = 'Aim Assist'
-})
-
---[[
 	Friends
 ]]
 do
@@ -205,6 +198,14 @@ targets.Update = Instance.new('BindableEvent')
 larp:Clean(targets.Update)
 
 components.LegitWindow()
+
+--[[
+	Combat
+]]
+larp.Categories.Combat:CreateModule({
+	Name = 'Aim Assist'
+})
+
 larp.SearchBar = components.SearchBar()
 larp.Categories.Main:CreateOverlayBar()
 

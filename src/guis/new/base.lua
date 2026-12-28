@@ -576,8 +576,12 @@ function larp:LoadGUI()
 end
 
 function larp:Remove(obj)
-	local container = (self.Modules[obj] and self.Modules or self.Legit.Modules[obj] and self.Legit.Modules or self.Categories)
-	if container and container[obj] then
+	local container = self.Modules[obj] and self.Modules
+	if not container and self.Legit and self.Legit.Modules[obj] then
+		container = self.Legit.Modules
+	end
+	container = container or self.Categories
+	if container[obj] then
 		local component = container[obj]
 		local isModule = component.Type == 'Module'
 		if self.ThreadFix then
